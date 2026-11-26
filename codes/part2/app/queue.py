@@ -18,7 +18,36 @@ def join(path: str | Path, name: str) -> int:
     stripped name is empty, longer than 40 characters, or the original
     name contains a newline.
     """
-    raise NotImplementedError("TODO: append a line and return the ticket number")
+
+    # Validate the original name before modifying the file.
+    if "\n" in name or "\r" in name:
+        raise ValueError("Name must not contain a newline")
+
+    # Remove leading and trailing whitespace.
+    name = name.strip()
+
+    if not name:
+        raise ValueError("Name cannot be empty")
+
+    if len(name) > 40:
+        raise ValueError("Name cannot exceed 40 characters")
+
+    path = Path(path)
+
+    # Count existing names to determine the next ticket number.
+    if path.exists():
+        with path.open("r", encoding="utf-8") as file:
+            ticket_number = sum(1 for line in file if line.strip())
+    else:
+        ticket_number = 0
+
+    ticket_number += 1
+
+    # Append the new name.
+    with path.open("a", encoding="utf-8") as file:
+        file.write(name + "\n")
+
+    return ticket_number
 
 
 def take(path: str | Path) -> str:
@@ -26,4 +55,27 @@ def take(path: str | Path) -> str:
 
     Raise LookupError when the file is missing or has no names.
     """
-    raise NotImplementedError("TODO: remove the first line and return that name")
+
+    path = Path(path)
+
+    if not path.exists():
+        raise LookupError("Queue file does not exist")
+
+    with path.open("r", encoding="utf-8") as file:
+        names = file.readlines()
+
+    # Remove empty lines.
+    names = [line.strip() for line in names if line.strip()]
+
+    if not names:
+        raise LookupError("Queue is empty")
+
+    # Remove the first person.
+    first_name = names.pop(0)
+
+    # Rewrite the remaining queue.
+    with path.open("w", encoding="utf-8") as file:
+        for name in names:
+            file.write(name + "\n")
+
+    return first_name
