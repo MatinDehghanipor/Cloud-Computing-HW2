@@ -6,6 +6,9 @@ with a temporary directory, and do not start Docker.
 
 from __future__ import annotations
 
+import fcntl
+import os
+import tempfile
 from pathlib import Path
 
 
@@ -23,7 +26,6 @@ def join(path: str | Path, name: str) -> int:
     if "\n" in name or "\r" in name:
         raise ValueError("Name must not contain a newline")
 
-    # Remove leading and trailing whitespace.
     name = name.strip()
 
     if not name:
@@ -33,21 +35,30 @@ def join(path: str | Path, name: str) -> int:
         raise ValueError("Name cannot exceed 40 characters")
 
     path = Path(path)
+    lock_path = path.parent / "queue.lock"
 
-    # Count existing names to determine the next ticket number.
-    if path.exists():
-        with path.open("r", encoding="utf-8") as file:
-            ticket_number = sum(1 for line in file if line.strip())
-    else:
-        ticket_number = 0
+    # Lock the entire read-modify-write operation.
+    with lock_path.open("a", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
 
-    ticket_number += 1
+        try:
+            if path.exists():
+                with path.open("r", encoding="utf-8") as file:
+                    ticket_number = sum(
+                        1 for line in file if line.strip()
+                    )
+            else:
+                ticket_number = 0
 
-    # Append the new name.
-    with path.open("a", encoding="utf-8") as file:
-        file.write(name + "\n")
+            ticket_number += 1
 
-    return ticket_number
+            with path.open("a", encoding="utf-8") as file:
+                file.write(name + "\n")
+
+            return ticket_number
+
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def take(path: str | Path) -> str:
@@ -57,25 +68,51 @@ def take(path: str | Path) -> str:
     """
 
     path = Path(path)
+    lock_path = path.parent / "queue.lock"
 
-    if not path.exists():
-        raise LookupError("Queue file does not exist")
+    with lock_path.open("a", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
 
-    with path.open("r", encoding="utf-8") as file:
-        names = file.readlines()
+        try:
+            if not path.exists():
+                raise LookupError("Queue file does not exist")
 
-    # Remove empty lines.
-    names = [line.strip() for line in names if line.strip()]
+            with path.open("r", encoding="utf-8") as file:
+                names = file.readlines()
 
-    if not names:
-        raise LookupError("Queue is empty")
+            names = [line.strip() for line in names if line.strip()]
 
-    # Remove the first person.
-    first_name = names.pop(0)
+            if not names:
+                raise LookupError("Queue is empty")
 
-    # Rewrite the remaining queue.
-    with path.open("w", encoding="utf-8") as file:
-        for name in names:
-            file.write(name + "\n")
+            first_name = names.pop(0)
 
-    return first_name
+            # Create a temporary file in the same directory.
+            temp_path = None
+
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=path.parent,
+                    prefix=".queue-",
+                    suffix=".tmp",
+                    delete=False,
+                ) as temp_file:
+                    temp_path = Path(temp_file.name)
+
+                    for name in names:
+                        temp_file.write(name + "\n")
+
+                # Atomically replace the original queue file.
+                os.replace(temp_path, path)
+
+            finally:
+                # Remove the temporary file if replacement failed.
+                if temp_path is not None:
+                    temp_path.unlink(missing_ok=True)
+
+            return first_name
+
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
