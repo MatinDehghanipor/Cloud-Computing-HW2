@@ -1,0 +1,19 @@
+Screenshots/
+Notes/
+
+# Part 1
+codes/part1/secrets/leaky-layers
+
+# Part 2
+codes/part2/.venv/
+codes/part2/.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Pytest
+.pytest_cache/
+
+*.tar
+leaky-layers/

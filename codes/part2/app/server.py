@@ -10,12 +10,13 @@ Listen on PORT (default 8000). The queue file is DATA_DIR/queue.txt
 port is reachable. serve() must use the host it is given.
 """
 
-import os
 import json
-from pathlib import Path
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 from app.queue import join, take
+
 
 def serve(host: str, port: int, data_dir: str) -> None:
     """Listen until the process is stopped. Use join and take from app.queue."""
@@ -57,7 +58,10 @@ def serve(host: str, port: int, data_dir: str) -> None:
                     data = json.loads(body.decode("utf-8"))
 
                     # Validate JSON structure.
-                    if not isinstance(data, dict) or not isinstance(data.get("name"), str):
+                    if (
+                        not isinstance(data, dict)
+                        or not isinstance(data.get("name"), str)
+                    ):
                         raise ValueError("Invalid request body")
 
                     name = data["name"]

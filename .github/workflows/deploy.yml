@@ -1,0 +1,50 @@
+name: Deploy Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Same group as the pages job in ci.yml.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+      - name: Verify that the input is a tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          tag_sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          test "$(git rev-parse HEAD)" = "$tag_sha"
+      - name: Insert tag name into the published page
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          page=codes/part2/site/index.html
+          sed -i "s|<p id=\"version\">__VERSION__</p>|<p id=\"version\">$TAG</p>|" "$page"
+          grep -F "<p id=\"version\">$TAG</p>" "$page"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: codes/part2/site
+      - id: deployment
+        uses: actions/deploy-pages@v5
