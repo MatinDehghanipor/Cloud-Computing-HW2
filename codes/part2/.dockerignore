@@ -1,6 +1,13 @@
 .venv/
-__pycache__/
+**/__pycache__
+**/*.pyc
 .pytest_cache/
+.ruff_cache/
 .git/
-*.pyc
 tests/
+postman/
+site/
+
+# Local configuration and experiment outputs
+.env
+results/

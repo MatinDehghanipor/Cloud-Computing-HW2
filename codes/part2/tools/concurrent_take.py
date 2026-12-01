@@ -1,10 +1,10 @@
 """Test concurrent POST /next requests against the shared queue."""
 
 import argparse
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import json
 import threading
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 

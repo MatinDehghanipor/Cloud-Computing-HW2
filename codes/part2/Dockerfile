@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 
-WORKDIR /
+WORKDIR /srv
 
-COPY . .
+COPY app/ ./app/
 
 ENV PORT=8000
 ENV DATA_DIR=/data
